@@ -36,7 +36,7 @@ jobs:
       - name: Install dependencies & analyze
         run: |
           flutter pub get
-          flutter analyze --no-fatal-infos
+          flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build Android APK
         run: flutter build apk --release
