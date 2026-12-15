@@ -254,11 +254,10 @@ window.ScanEngines = (() => {
     items.forEach((im, idx) => {
       const imgId = nid++, cId = nid++, pId = nid++;
       pageIds.push(pId);
-      const pw = 595.28, ph = 841.89, m = 22;
-      const r = Math.min((pw - m * 2) / im.w, (ph - m * 2) / im.h);
-      const dw = (im.w * r).toFixed(2), dh = (im.h * r).toFixed(2);
-      const x = ((pw - dw) / 2).toFixed(2), y = ((ph - dh) / 2).toFixed(2);
-      const st = `q\n${dw} 0 0 ${dh} ${x} ${y} cm\n/Im${idx} Do\nQ\n`;
+      const scale = 595.28 / im.w;
+      const pw = (im.w * scale).toFixed(2);
+      const ph = (im.h * scale).toFixed(2);
+      const st = `q\n${pw} 0 0 ${ph} 0 0 cm\n/Im${idx} Do\nQ\n`;
       objs.push({
         id: imgId,
         h: `${imgId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n`,

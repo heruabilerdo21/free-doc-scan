@@ -53,17 +53,7 @@ class ImageFilterService {
       case ScanFilterType.original:
         break;
       case ScanFilterType.magicColor:
-        image = img.adjustColor(
-          image,
-          contrast: 1.28,
-          brightness: 1.06,
-          saturation: 1.18,
-        );
-        image = img.convolution(
-          image,
-          filter: [0, -1, 0, -1, 5, -1, 0, -1, 0],
-          div: 1,
-        );
+        image = _magicColorPro(image);
         break;
       case ScanFilterType.shadowClean:
         image = _removeShadows(image);
@@ -90,6 +80,78 @@ class ImageFilterService {
     final encoded = Uint8List.fromList(img.encodeJpg(image, quality: 92));
     await File(req.outputPath).writeAsBytes(encoded, flush: true);
     return req.outputPath;
+  }
+
+  static img.Image _magicColorPro(img.Image src) {
+    // 1. Gentle local illumination leveling to remove dim gray/shadow cast
+    final smallW = (src.width / 20).round().clamp(16, 120);
+    final smallH = (src.height / 20).round().clamp(16, 120);
+    final bgSmall = img.copyResize(src, width: smallW, height: smallH);
+    final bgFull = img.copyResize(
+      bgSmall,
+      width: src.width,
+      height: src.height,
+      interpolation: img.Interpolation.linear,
+    );
+
+    final out = img.Image.from(src);
+    final hist = List<int>.filled(256, 0);
+    final totalPixels = out.width * out.height;
+
+    for (int y = 0; y < out.height; y++) {
+      for (int x = 0; x < out.width; x++) {
+        final p = out.getPixel(x, y);
+        final b = bgFull.getPixel(x, y);
+        final br = b.r < 50 ? 50 : b.r;
+        final bg = b.g < 50 ? 50 : b.g;
+        final bb = b.b < 50 ? 50 : b.b;
+
+        // Blend 55% shadow-normalized + 45% original to keep photos natural
+        final nr = ((p.r / br) * 245).clamp(0, 255) * 0.55 + p.r * 0.45;
+        final ng = ((p.g / bg) * 245).clamp(0, 255) * 0.55 + p.g * 0.45;
+        final nb = ((p.b / bb) * 245).clamp(0, 255) * 0.55 + p.b * 0.45;
+
+        p
+          ..r = nr.clamp(0, 255)
+          ..g = ng.clamp(0, 255)
+          ..b = nb.clamp(0, 255);
+
+        final lum = img.getLuminanceRgb(p.r, p.g, p.b).round().clamp(0, 255);
+        hist[lum]++;
+      }
+    }
+
+    // 2. Percentile Auto-Levels (push paper highlights to crisp white, ink to deep black)
+    int lowCut = 0;
+    int highCut = 255;
+    int acc = 0;
+    final lowTarget = (totalPixels * 0.025).round();
+    final highTarget = (totalPixels * 0.92).round();
+    for (int i = 0; i < 256; i++) {
+      acc += hist[i];
+      if (lowCut == 0 && acc >= lowTarget) lowCut = i;
+      if (acc >= highTarget) {
+        highCut = i;
+        break;
+      }
+    }
+    final range = (highCut - lowCut).clamp(30, 255);
+
+    for (final p in out) {
+      p
+        ..r = (((p.r - lowCut) / range) * 255).clamp(0, 255)
+        ..g = (((p.g - lowCut) / range) * 255).clamp(0, 255)
+        ..b = (((p.b - lowCut) / range) * 255).clamp(0, 255);
+    }
+
+    // 3. Crisp text sharpening & slight color pop
+    var polished = img.adjustColor(out, contrast: 1.12, saturation: 1.14, gamma: 0.92);
+    polished = img.convolution(
+      polished,
+      filter: [0, -1, 0, -1, 5, -1, 0, -1, 0],
+      div: 1,
+    );
+    return polished;
   }
 
   static img.Image _removeShadows(img.Image src) {

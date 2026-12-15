@@ -36,30 +36,48 @@ class PdfExportService {
       final file = File(page.processedPath);
       if (!await file.exists()) continue;
       Uint8List bytes = await file.readAsBytes();
+      final decoded = img.decodeImage(bytes);
 
-      if (preset != PdfCompressionPreset.hd) {
-        final decoded = img.decodeImage(bytes);
-        if (decoded != null) {
-          final maxSide = decoded.width > decoded.height ? decoded.width : decoded.height;
-          final resized = maxSide > preset.maxDimension
-              ? img.copyResize(
-                  decoded,
-                  width: decoded.width >= decoded.height ? preset.maxDimension : null,
-                  height: decoded.height > decoded.width ? preset.maxDimension : null,
-                )
-              : decoded;
-          bytes = Uint8List.fromList(img.encodeJpg(resized, quality: preset.jpegQuality));
+      double imgW = 595.28;
+      double imgH = 841.89;
+
+      if (decoded != null) {
+        img.Image working = decoded;
+        if (preset != PdfCompressionPreset.hd) {
+          final maxSide =
+              decoded.width > decoded.height ? decoded.width : decoded.height;
+          if (maxSide > preset.maxDimension) {
+            working = img.copyResize(
+              decoded,
+              width: decoded.width >= decoded.height ? preset.maxDimension : null,
+              height: decoded.height > decoded.width ? preset.maxDimension : null,
+            );
+          }
+          bytes = Uint8List.fromList(
+            img.encodeJpg(working, quality: preset.jpegQuality),
+          );
         }
+        imgW = working.width.toDouble();
+        imgH = working.height.toDouble();
       }
+
+      // Full-bleed page format matching exact image aspect ratio (no white margins!)
+      final scale = 595.28 / (imgW > 0 ? imgW : 595.28);
+      final pageFormat = PdfPageFormat(
+        imgW * scale,
+        imgH * scale,
+        marginAll: 0,
+      );
 
       final image = pw.MemoryImage(bytes);
 
       pdf.addPage(
         pw.Page(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(16),
-          build: (context) => pw.Center(
-            child: pw.Image(image, fit: pw.BoxFit.contain),
+          pageFormat: pageFormat,
+          margin: pw.EdgeInsets.zero,
+          build: (context) => pw.FullPage(
+            ignoreMargins: true,
+            child: pw.Image(image, fit: pw.BoxFit.fill),
           ),
         ),
       );
