@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FreeDoc Scan — All-in-One Pro Gratis</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="top-bar">
+    <span>FreeDoc Scan Web</span>
+    <button id="tab-home" class="active" onclick="goScreen('home')">1. Beranda</button>
+    <button id="tab-orb" onclick="goScreen('orb')">2. Smart Scanner</button>
+    <button id="tab-detail" onclick="openFirstOrDemo()">3. Editor &amp; Toolkit</button>
+    <button onclick="openKtpModal()">Mode KTP</button>
+    <button onclick="openMergeModal()">Gabung PDF</button>
+  </div>
+
+  <div id="phone" class="phone">
+    <div class="bg-layer bg-home"></div>
+    <div class="bg-layer bg-orb"></div>
+    <div class="bg-layer bg-detail"></div>
+    <div class="grain-layer"></div>
+
+    <div id="toast" class="toast-pill">Siap memindai</div>
+    <input id="file-input" type="file" accept="image/*" multiple hidden />
+    <input id="ktp-input" type="file" accept="image/*" hidden />
+
+    <!-- iOS Status Bar -->
+    <div class="status-bar">
+      <span>9:40 PM</span>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor">
+          <rect x="0" y="7" width="2.4" height="4" rx="0.8"/>
+          <rect x="3.8" y="5" width="2.4" height="6" rx="0.8"/>
+          <rect x="7.6" y="2.5" width="2.4" height="8.5" rx="0.8"/>
+          <rect x="11.4" y="0" width="2.4" height="11" rx="0.8"/>
+        </svg>
+        <svg width="22" height="11" viewBox="0 0 24 12" fill="none">
+          <rect x="0.8" y="1" width="19.5" height="10" rx="2.8" stroke="currentColor" stroke-width="1.3"/>
+          <rect x="2.6" y="2.8" width="15.8" height="6.4" rx="1.4" fill="currentColor"/>
+          <path d="M22 4.2V7.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- SCREEN 1: HOME -->
+    <section id="screen-home" class="screen active">
+      <div class="header-row">
+        <div class="profile-wrap">
+          <div class="avatar-ring">
+            <div class="avatar-inner">
+              <svg class="ico" style="color:#ff9c7d;" viewBox="0 0 24 24">
+                <path d="M4 7V5a2 2 0 0 1 2-2h2M20 7V5a2 2 0 0 0-2-2h-2M4 17v2a2 2 0 0 0 2 2h2M20 17v2a2 2 0 0 1-2 2h-2"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:11.5px; color:var(--text-soft);">Semua Fitur Pro Gratis</div>
+            <div style="font-size:16px; font-weight:600;">FreeDoc Scan</div>
+          </div>
+        </div>
+        <button class="glass-circle" onclick="triggerUpload()" title="Upload Foto">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span class="badge-dot"></span>
+        </button>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="search-box glass-surface">
+        <svg class="ico" style="width:15px;height:15px;opacity:0.65;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" placeholder="Cari judul atau teks OCR..." oninput="onSearch(this.value)" />
+      </div>
+
+      <!-- 5 Quick Pro Tool Capsules -->
+      <div class="pills-row">
+        <button class="pill-item" onclick="goScreen('orb')">
+          <div class="pill-capsule glass-surface">
+            <div class="pill-icon-bubble">
+              <svg class="ico" style="width:16px;height:16px;color:#b8f397;" viewBox="0 0 24 24">
+                <path d="M4 7V5a2 2 0 0 1 2-2h2M20 7V5a2 2 0 0 0-2-2h-2M4 17v2a2 2 0 0 0 2 2h2M20 17v2a2 2 0 0 1-2 2h-2"/>
+                <line x1="6" y1="12" x2="18" y2="12"/>
+              </svg>
+            </div>
+            <span id="stat-scans" class="pill-num">0</span>
+          </div>
+          <span class="pill-label">Scan</span>
+        </button>
+
+        <button class="pill-item" onclick="openKtpModal()">
+          <div class="pill-capsule glass-surface">
+            <div class="pill-icon-bubble">
+              <svg class="ico" style="width:16px;height:16px;color:#ffd27d;" viewBox="0 0 24 24">
+                <rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><line x1="13" y1="10" x2="18" y2="10"/><line x1="13" y1="14" x2="17" y2="14"/>
+              </svg>
+            </div>
+            <span class="pill-num">A4</span>
+          </div>
+          <span class="pill-label">KTP/ID</span>
+        </button>
+
+        <button class="pill-item" onclick="openMergeModal()">
+          <div class="pill-capsule glass-surface">
+            <div class="pill-icon-bubble">
+              <svg class="ico" style="width:16px;height:16px;color:#ff8a65;" viewBox="0 0 24 24">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+              </svg>
+            </div>
+            <span id="stat-pages" class="pill-num">0</span>
+          </div>
+          <span class="pill-label">Gabung</span>
+        </button>
+
+        <button class="pill-item" onclick="openFirstOrDemo('ocr')">
+          <div class="pill-capsule glass-surface">
+            <div class="pill-icon-bubble">
+              <svg class="ico" style="width:16px;height:16px;color:#98e2c6;" viewBox="0 0 24 24">
+                <polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>
+              </svg>
+            </div>
+            <span class="pill-num">OCR</span>
+          </div>
+          <span class="pill-label">Teks</span>
+        </button>
+
+        <button class="pill-item" onclick="createDemoDoc()">
+          <div class="pill-capsule glass-surface">
+            <div class="pill-icon-bubble">
+              <svg class="ico" style="width:16px;height:16px;color:#8bd3ff;" viewBox="0 0 24 24">
+                <path d="M12 3l1.9 5.8L20 10l-5.2 3.2L16.5 19 12 15.6 7.5 19l1.7-5.8L4 10l6.1-1.2z"/>
+              </svg>
+            </div>
+            <span class="pill-num">HD</span>
+          </div>
+          <span class="pill-label">Demo</span>
+        </button>
+      </div>
+
+      <!-- Spotlight Card -->
+      <div class="sec-head">
+        <h2>Spotlight</h2>
+        <button onclick="openKtpModal()">Mode KTP</button>
+      </div>
+
+      <div class="spotlight glass-spotlight">
+        <button class="glass-circle" style="position:absolute; top:14px; right:14px; width:38px; height:38px;" onclick="goScreen('orb')">
+          <svg class="ico" style="width:16px;height:16px;" viewBox="0 0 24 24"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+        </button>
+        <div class="gauge-box">
+          <canvas id="gauge-canvas" width="352" height="352" style="width:176px;height:176px;"></canvas>
+          <div class="gauge-core">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <path d="M3 17L5.5 7L12 11.5L18.5 7L21 17H3Z" fill="#ffb86c" stroke="#ffe5b4" stroke-width="1.2"/>
+            </svg>
+            <div id="gauge-score" class="gauge-score">100%</div>
+            <div id="gauge-label" class="gauge-sub">Pro Gratis</div>
+          </div>
+        </div>
+        <div style="font-size:17.5px; font-weight:600;">CamScanner-Killer Gratis</div>
+        <p style="font-size:12px; color:var(--text-soft); line-height:1.45; margin-top:4px; max-width:275px;">
+          4-Corner Crop, Mode KTP A4, Hapus Bayangan, OCR → Word, Drag TTD &amp; Kompres PDF tanpa watermark.
+        </p>
+      </div>
+
+      <!-- Folder Filter & Documents -->
+      <div class="sec-head">
+        <h2>Folder &amp; Dokumen</h2>
+        <button onclick="triggerUpload()">+ Upload</button>
+      </div>
+      <div id="folder-strip" class="folder-strip"></div>
+      <div id="doc-stack" class="doc-stack"></div>
+    </section>
+
+    <!-- SCREEN 2: SMART SCANNER ORB -->
+    <section id="screen-orb" class="screen" style="padding-bottom: 24px;">
+      <div class="header-row">
+        <button class="glass-circle" onclick="stopCamera(); goScreen('home')">
+          <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+        <span style="font-size:15.5px; font-weight:500;">Smart Scanner</span>
+        <button class="glass-circle" onclick="openKtpModal()" title="Mode KTP A4">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/></svg>
+        </button>
+      </div>
+
+      <div id="orb-stage" class="orb-stage">
+        <canvas id="orb-canvas" width="420" height="420" onclick="startCamera()"></canvas>
+        <div style="font-size:13px; color:var(--text-soft); margin-top:22px;">Siap Memindai...</div>
+        <div class="orb-prompt">
+          Ketuk orb untuk membuka kamera <span>atau impor foto untuk 4-Corner Crop &amp; OCR.</span>
+        </div>
+      </div>
+
+      <div id="camera-shell" class="camera-shell glass-surface">
+        <video id="camera-video" autoplay playsinline></video>
+        <div class="scan-frame-guide"></div>
+        <div style="position:absolute; bottom:14px; left:0; right:0; display:flex; justify-content:center; gap:16px;">
+          <button class="glass-circle" onclick="stopCamera()">
+            <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <button class="glass-circle coral-circle" style="width:58px;height:58px;" onclick="capturePhoto()">
+            <svg class="ico" style="width:22px;height:22px;" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:center; gap:24px; margin-bottom:8px;">
+        <button class="glass-circle" style="width:46px;height:46px;" onclick="triggerUpload()" title="Upload Foto">
+          <svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button class="glass-circle" style="width:62px;height:62px; border-width:1.5px;" onclick="startCamera()" title="Buka Kamera">
+          <svg class="ico" style="width:24px;height:24px;" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+        <button class="glass-circle" style="width:46px;height:46px;" onclick="createDemoDoc()" title="Buat Contoh">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 10l-5.2 3.2L16.5 19 12 15.6 7.5 19l1.7-5.8L4 10l6.1-1.2z"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: DOCUMENT EDITOR & TOOLKIT -->
+    <section id="screen-detail" class="screen" style="padding-bottom: 18px;">
+      <div class="header-row">
+        <button class="glass-circle" onclick="goScreen('home')">
+          <svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div style="text-align:center; flex:1; min-width:0; padding:0 8px;">
+          <div id="detail-title" onclick="renameDoc()" style="font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;">Dokumen</div>
+          <div id="detail-sub" onclick="cycleFolder()" style="font-size:11px; color:var(--text-soft); cursor:pointer;">Kantor • Hal 1/1</div>
+        </div>
+        <button class="glass-circle coral-circle" onclick="openExportModal()" title="Kompres &amp; Ekspor PDF">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+      </div>
+
+      <!-- Crop / Signature Confirm Banners -->
+      <div id="crop-banner" class="action-banner glass-surface" style="margin-top:8px;">
+        <span>Tarik 4 sudut kertas</span>
+        <div style="display:flex; gap:6px;">
+          <button class="chip" onclick="cancelCrop()">Batal</button>
+          <button class="chip active" onclick="applyPerspectiveCrop()">Terapkan</button>
+        </div>
+      </div>
+
+      <div id="sig-banner" class="action-banner glass-surface" style="margin-top:8px;">
+        <span>Geser &amp; ubah ukuran TTD</span>
+        <div style="display:flex; gap:6px;">
+          <button class="chip" onclick="cancelSigPlacement()">Batal</button>
+          <button class="chip active" onclick="commitSigPlacement()">Tempel</button>
+        </div>
+      </div>
+
+      <!-- Interactive Canvas Stage -->
+      <div class="doc-stage-card glass-surface">
+        <div class="canvas-wrapper">
+          <canvas id="preview-canvas"></canvas>
+
+          <!-- 4-Corner Perspective Crop Overlay -->
+          <div id="crop-overlay">
+            <svg id="crop-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <polygon id="crop-poly" points="10,10 90,10 90,90 10,90" fill="rgba(255,107,74,0.16)" stroke="#ff6b4a" stroke-width="0.9" vector-effect="non-scaling-stroke" />
+            </svg>
+            <div id="ch-0" class="crop-handle"></div>
+            <div id="ch-1" class="crop-handle"></div>
+            <div id="ch-2" class="crop-handle"></div>
+            <div id="ch-3" class="crop-handle"></div>
+          </div>
+
+          <!-- Draggable & Resizable Signature Box -->
+          <div id="sig-drag-box">
+            <img id="sig-drag-img" alt="TTD" />
+            <div id="sig-resize" class="sig-resize-handle"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multi-Page Bar -->
+      <div id="page-nav" style="display:none; align-items:center; justify-content:space-between; margin-bottom:6px;">
+        <div style="display:flex; gap:5px;">
+          <button class="chip" onclick="stepPage(-1)">‹</button>
+          <button class="chip" onclick="movePageOrder(-1)" title="Geser Kiri">⇄Kiri</button>
+        </div>
+        <span id="page-ind" style="font-size:11.5px; color:var(--text-soft);">Hal 1 / 1</span>
+        <div style="display:flex; gap:5px;">
+          <button class="chip" onclick="deleteCurrentPage()" title="Hapus Halaman">Hapus</button>
+          <button class="chip" onclick="stepPage(1)">›</button>
+        </div>
+      </div>
+
+      <!-- Brightness/Contrast Sliders -->
+      <div id="adjust-panel" class="adjust-panel glass-surface">
+        <div class="slider-row"><span>Cerah</span><input id="rng-bright" type="range" min="-60" max="60" value="0" oninput="onAdjustChange()" /></div>
+        <div class="slider-row"><span>Kontras</span><input id="rng-contrast" type="range" min="-60" max="80" value="0" oninput="onAdjustChange()" /></div>
+      </div>
+
+      <!-- Filter Strip -->
+      <div class="filter-row" id="filter-row">
+        <button class="chip" data-f="original" onclick="setFilter('original')">Asli</button>
+        <button class="chip active" data-f="magic" onclick="setFilter('magic')">Magic Color</button>
+        <button class="chip" data-f="shadow" onclick="setFilter('shadow')">Hapus Bayangan</button>
+        <button class="chip" data-f="gray" onclick="setFilter('gray')">Abu-abu</button>
+        <button class="chip" data-f="bw" onclick="setFilter('bw')">Hitam Putih</button>
+        <button class="chip" data-f="bright" onclick="setFilter('bright')">Cerahkan</button>
+      </div>
+
+      <!-- Bottom Pro Editor Toolbar -->
+      <div class="detail-input-bar glass-surface">
+        <button class="detail-tool" onclick="startCrop()">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+          Crop 4
+        </button>
+        <button class="detail-tool" onclick="rotatePage()">
+          <svg class="ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Putar
+        </button>
+        <button class="detail-tool" onclick="toggleAdjust()">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/></svg>
+          Atur
+        </button>
+        <button class="detail-tool" onclick="openOcr()">
+          <svg class="ico" viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+          OCR
+        </button>
+        <button class="detail-tool" onclick="openSignModal()">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+          TTD
+        </button>
+        <button class="detail-tool" onclick="addPageUpload()">
+          <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          +Hal
+        </button>
+      </div>
+    </section>
+
+    <!-- FLOATING BOTTOM DOCK -->
+    <nav id="dock" class="dock-wrap">
+      <button id="dock-home" class="dock-btn active" onclick="setFolder('Semua')" title="Beranda">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+      </button>
+      <button class="dock-btn" onclick="goScreen('orb')" title="Smart Scanner">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 7V5a2 2 0 0 1 2-2h2M20 7V5a2 2 0 0 0-2-2h-2M4 17v2a2 2 0 0 0 2 2h2M20 17v2a2 2 0 0 1-2 2h-2"/><line x1="6" y1="12" x2="18" y2="12"/></svg>
+      </button>
+      <button id="dock-fav" class="dock-btn" onclick="setFolder('Favorit')" title="Favorit">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      </button>
+      <button class="dock-btn" onclick="triggerUpload()" title="Upload / Scan">
+        <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </nav>
+
+    <div class="home-indicator"></div>
+
+    <!-- MODAL: SIGNATURE PAD -->
+    <div id="sign-modal" class="modal-bg">
+      <div class="modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:15px;">Gambar Tanda Tangan</strong>
+          <button class="glass-circle" style="width:32px;height:32px;" onclick="closeModals()">✕</button>
+        </div>
+        <canvas id="sig-canvas" width="340" height="168"></canvas>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; gap:8px;">
+            <button onclick="sigColor='#111'" style="width:24px;height:24px;border-radius:50%;background:#111;border:2px solid #fff;cursor:pointer;"></button>
+            <button onclick="sigColor='#0d47a1'" style="width:24px;height:24px;border-radius:50%;background:#0d47a1;border:2px solid rgba(255,255,255,0.4);cursor:pointer;"></button>
+            <button onclick="sigColor='#b71c1c'" style="width:24px;height:24px;border-radius:50%;background:#b71c1c;border:2px solid rgba(255,255,255,0.4);cursor:pointer;"></button>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="chip" onclick="clearSig()">Hapus</button>
+            <button class="chip active" onclick="beginSigPlacement()">Atur Posisi →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: MODE KTP / ID CARD -->
+    <div id="ktp-modal" class="modal-bg">
+      <div class="modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <strong style="font-size:15px;">Mode Scan KTP / Kartu ID (A4)</strong>
+          <button class="glass-circle" style="width:32px;height:32px;" onclick="closeModals()">✕</button>
+        </div>
+        <div style="display:grid; gap:10px;">
+          <div id="ktp-front-slot" class="ktp-slot" onclick="pickKtpSlot('front')"><span>+ Upload Sisi Depan KTP</span></div>
+          <div id="ktp-back-slot" class="ktp-slot" onclick="pickKtpSlot('back')"><span>+ Upload Sisi Belakang KTP</span></div>
+        </div>
+        <button class="chip active" style="width:100%; margin-top:14px; padding:11px;" onclick="generateKtpA4()">Gabung ke 1 Halaman A4</button>
+      </div>
+    </div>
+
+    <!-- MODAL: REAL OCR & EXPORT WORD/TXT -->
+    <div id="ocr-modal" class="modal-bg">
+      <div class="modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:15px;">OCR Ekstrak Teks (Gratis)</strong>
+          <button class="glass-circle" style="width:32px;height:32px;" onclick="closeModals()">✕</button>
+        </div>
+        <div id="ocr-status" style="font-size:11.5px; color:var(--text-soft); margin-bottom:8px;">Siap membaca teks...</div>
+        <button class="chip active" style="width:100%; margin-bottom:10px; padding:9px;" onclick="runRealOcr()">Jalankan OCR Nyata (Indonesia &amp; English)</button>
+        <textarea id="ocr-box" rows="6" style="width:100%; border-radius:14px; padding:11px; background:rgba(255,255,255,0.1); color:#fff; border:1px solid rgba(255,255,255,0.2); font-size:12.5px; line-height:1.5; resize:none;"></textarea>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; margin-top:10px;">
+          <button class="chip" onclick="copyOcr()">Salin</button>
+          <button class="chip" onclick="exportWord()">Export Word (.doc)</button>
+          <button class="chip" onclick="exportTxt()">Export .txt</button>
+          <button class="chip active" onclick="saveOcr()">Simpan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: MERGE PDF -->
+    <div id="merge-modal" class="modal-bg">
+      <div class="modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <strong style="font-size:15px;">Gabung Beberapa Dokumen</strong>
+          <button class="glass-circle" style="width:32px;height:32px;" onclick="closeModals()">✕</button>
+        </div>
+        <div id="merge-list" style="display:flex; flex-direction:column; gap:8px; max-height:240px; overflow-y:auto;"></div>
+        <button class="chip active" style="width:100%; margin-top:14px; padding:11px;" onclick="executeMerge()">Gabungkan Jadi 1 PDF</button>
+      </div>
+    </div>
+
+    <!-- MODAL: COMPRESS & EXPORT PDF -->
+    <div id="export-modal" class="modal-bg">
+      <div class="modal-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <strong style="font-size:15px;">Kompres &amp; Ekspor (Tanpa Watermark)</strong>
+          <button class="glass-circle" style="width:32px;height:32px;" onclick="closeModals()">✕</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px;">
+          <button id="preset-hd" class="chip pdf-preset active" onclick="setPdfPreset(0.90, 1600, 'hd')">HD Asli</button>
+          <button id="preset-med" class="chip pdf-preset" onclick="setPdfPreset(0.62, 1150, 'med')">Sedang (&lt;1MB)</button>
+          <button id="preset-low" class="chip pdf-preset" onclick="setPdfPreset(0.38, 860, 'low')">Hemat (&lt;300KB)</button>
+        </div>
+        <div id="pdf-size-est" style="font-size:12px; color:var(--text-soft); margin-bottom:14px; text-align:center;">Menghitung ukuran...</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="chip" style="padding:11px;" onclick="downloadCurrentJpg()">Unduh JPG</button>
+          <button class="chip active" style="padding:11px;" onclick="downloadCompressedPdf()">Unduh PDF</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="engines.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
