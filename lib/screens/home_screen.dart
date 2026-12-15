@@ -38,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   bool _isProcessingScan = false;
   bool _lockEnabled = false;
+  bool _isGridView = false;
 
   @override
   void initState() {
@@ -483,12 +484,65 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _scanWithManualCamera() async {
+    try {
+      final photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 95,
+      );
+      if (photo == null) return;
+      await _createDocumentFromPaths([photo.path]);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal membuka kamera manual: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteDocument(ScannedDocument doc) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.plumDark,
+        title: const Text('Hapus Dokumen?'),
+        content: Text('Dokumen "${doc.title}" akan dihapus permanen.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.coralPrimary),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await _storage.deleteDocument(doc.id);
+      await _loadDocs();
+    }
+  }
+
+  Future<void> _moveFolder(ScannedDocument doc) async {
+    const choices = ['Kantor', 'KTP / ID', 'Pribadi'];
+    final next = choices[(choices.indexOf(doc.folder) + 1) % choices.length];
+    await _storage.saveDocument(doc.copyWith(folder: next, updatedAt: DateTime.now()));
+    await _loadDocs();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Dipindah ke folder: $next')),
+      );
+    }
+  }
+
   void _openSmartScanOrb() {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => SmartScanScreen(
           onStartCameraScan: _scanWithCamera,
+          onStartManualCamera: _scanWithManualCamera,
           onImportGallery: _importFromGallery,
         ),
       ),
@@ -567,37 +621,63 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 12),
                 _buildSpotlightCard(),
-                const SizedBox(height: 20),
-                SizedBox(
-                  height: 36,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _folders.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (_, idx) {
-                      final f = _folders[idx];
-                      final selected = _activeFolder == f;
-                      return GestureDetector(
-                        onTap: () => setState(() => _activeFolder = f),
-                        child: GlassContainer(
-                          borderRadius: 20,
-                          opacity: selected ? 0.9 : 0.15,
-                          tintColor: selected ? AppTheme.coralPrimary : Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          child: Text(
-                            f,
-                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w500),
-                          ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 36,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _folders.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          itemBuilder: (_, idx) {
+                            final f = _folders[idx];
+                            final selected = _activeFolder == f;
+                            return GestureDetector(
+                              onTap: () => setState(() => _activeFolder = f),
+                              child: GlassContainer(
+                                borderRadius: 20,
+                                opacity: selected ? 0.9 : 0.15,
+                                tintColor: selected ? AppTheme.coralPrimary : Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                child: Text(
+                                  f,
+                                  style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GlassCircleButton(
+                      icon: _isGridView ? Icons.view_list_rounded : Icons.grid_view_rounded,
+                      size: 36,
+                      tooltip: _isGridView ? 'Tampilan Daftar' : 'Tampilan Grid',
+                      onTap: () => setState(() => _isGridView = !_isGridView),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 14),
                 if (_isLoading)
                   const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
                 else if (visibleDocs.isEmpty)
                   _buildEmptyGlassCard()
+                else if (_isGridView)
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 0.78,
+                    ),
+                    itemCount: visibleDocs.length,
+                    itemBuilder: (_, idx) => _buildDocumentGridCard(visibleDocs[idx]),
+                  )
                 else
                   ...visibleDocs.map(_buildDocumentCard),
               ],
@@ -817,12 +897,93 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.ios_share_rounded, color: Colors.white70, size: 20),
-                onPressed: () => PdfExportService.sharePdf(doc),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert_rounded, color: Colors.white70, size: 20),
+                color: AppTheme.plumDark,
+                onSelected: (val) {
+                  if (val == 'pdf') {
+                    PdfExportService.sharePdf(doc);
+                  } else if (val == 'folder') {
+                    _moveFolder(doc);
+                  } else if (val == 'delete') {
+                    _deleteDocument(doc);
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'pdf', child: Text('Bagikan PDF')),
+                  PopupMenuItem(value: 'folder', child: Text('Pindah Folder')),
+                  PopupMenuItem(value: 'delete', child: Text('Hapus Dokumen')),
+                ],
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDocumentGridCard(ScannedDocument doc) {
+    final thumbPath = doc.pages.isNotEmpty ? doc.pages.first.processedPath : null;
+    return GestureDetector(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => DocumentDetailScreen(document: doc, storage: _storage)),
+        );
+        await _loadDocs();
+      },
+      onLongPress: () => _deleteDocument(doc),
+      child: GlassContainer(
+        borderRadius: 22,
+        opacity: 0.14,
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: thumbPath != null && File(thumbPath).existsSync()
+                        ? Image.file(File(thumbPath), fit: BoxFit.cover)
+                        : Container(
+                            color: Colors.white12,
+                            child: const Icon(Icons.description_outlined, color: Colors.white70, size: 32),
+                          ),
+                  ),
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${doc.pages.length} hal',
+                        style: const TextStyle(fontSize: 10, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              doc.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.white),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              doc.folder,
+              style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.72)),
+            ),
+          ],
         ),
       ),
     );

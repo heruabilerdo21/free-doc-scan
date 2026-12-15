@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:signature/signature.dart';
 
+import '../theme/app_theme.dart';
+import '../widgets/glass_widgets.dart';
+
 class SignaturePadScreen extends StatefulWidget {
   final String pageImagePath;
 
@@ -101,88 +104,107 @@ class _SignaturePadScreenState extends State<SignaturePadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tanda Tangan Digital'),
-        actions: [
-          IconButton(
-            tooltip: 'Bersihkan',
-            onPressed: () => _controller.clear(),
-            icon: const Icon(Icons.delete_outline),
-          ),
-          TextButton(
-            onPressed: _isSaving ? null : _applySignature,
-            child: _isSaving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text('Tempel'),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(12),
-            child: Text(
-              'Gambar tanda tangan Anda di area putih di bawah. Tanda tangan akan ditempelkan di sudut kanan bawah halaman.',
-              textAlign: TextAlign.center,
+    return AmbientGradientScaffold(
+      gradient: AppTheme.detailBackground,
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                GlassCircleButton(
+                  icon: Icons.chevron_left_rounded,
+                  onTap: () => Navigator.pop(context),
+                ),
+                const Expanded(
+                  child: Text(
+                    'Tanda Tangan Digital',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: Colors.white),
+                  ),
+                ),
+                GlassCircleButton(
+                  icon: Icons.delete_outline_rounded,
+                  tooltip: 'Bersihkan',
+                  onTap: () => _controller.clear(),
+                ),
+              ],
             ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _colorDot(Colors.black, 'Hitam'),
-              const SizedBox(width: 16),
-              _colorDot(const Color(0xFF0D47A1), 'Biru'),
-              const SizedBox(width: 16),
-              _colorDot(const Color(0xFFB71C1C), 'Merah'),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.shade300, width: 2),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Signature(
-                  controller: _controller,
-                  backgroundColor: Colors.white,
+            const SizedBox(height: 14),
+            Text(
+              'Gambar tanda tangan Anda di area putih di bawah.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: Colors.white.withOpacity(0.8)),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _colorDot(Colors.black, 'Hitam'),
+                const SizedBox(width: 12),
+                _colorDot(const Color(0xFF0D47A1), 'Biru'),
+                const SizedBox(width: 12),
+                _colorDot(const Color(0xFFB71C1C), 'Merah'),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: GlassContainer(
+                borderRadius: 26,
+                opacity: 0.20,
+                padding: const EdgeInsets.all(10),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Signature(
+                    controller: _controller,
+                    backgroundColor: Colors.white,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.coralPrimary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+                ),
+                onPressed: _isSaving ? null : _applySignature,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.check_rounded, color: Colors.white),
+                label: const Text(
+                  'Tempel Tanda Tangan',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _colorDot(Color color, String label) {
     final selected = _penColor == color;
-    return InkWell(
+    return GestureDetector(
       onTap: () => _changeColor(color),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? Theme.of(context).colorScheme.primary : Colors.grey.shade400,
-            width: selected ? 2 : 1,
-          ),
-        ),
+      child: GlassContainer(
+        borderRadius: 20,
+        opacity: selected ? 0.85 : 0.16,
+        tintColor: selected ? AppTheme.coralPrimary : Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(
           children: [
-            CircleAvatar(radius: 8, backgroundColor: color),
-            const SizedBox(width: 6),
-            Text(label, style: const TextStyle(fontSize: 12)),
+            CircleAvatar(radius: 7, backgroundColor: color),
+            const SizedBox(width: 7),
+            Text(label, style: const TextStyle(fontSize: 12, color: Colors.white)),
           ],
         ),
       ),

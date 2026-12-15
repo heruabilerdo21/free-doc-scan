@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/scanned_document.dart';
@@ -95,6 +96,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     setState(() => _isBusy = true);
     try {
       final page = _currentPage;
+      final oldProc = page.processedPath;
       final outPath = await widget.storage.createOutputPath();
       await ImageFilterService.applyFilter(
         originalPath: page.originalPath,
@@ -109,6 +111,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         processedPath: outPath,
       );
       await _saveDoc(_doc.copyWith(pages: updatedPages));
+      if (oldProc != page.originalPath && oldProc != outPath) {
+        final f = File(oldProc);
+        if (await f.exists()) await f.delete();
+      }
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -258,6 +264,45 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     }
   }
 
+  Future<void> _cropCurrentPage() async {
+    final page = _currentPage;
+    final cropped = await ImageCropper().cropImage(
+      sourcePath: page.originalPath,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Potong Dokumen',
+          toolbarColor: AppTheme.plumDark,
+          toolbarWidgetColor: Colors.white,
+          activeControlsWidgetColor: AppTheme.coralPrimary,
+          lockAspectRatio: false,
+        ),
+        IOSUiSettings(title: 'Potong Dokumen'),
+      ],
+    );
+    if (cropped == null) return;
+
+    setState(() => _isBusy = true);
+    try {
+      final newOrig = await widget.storage.copyToScansDir(cropped.path, prefix: 'crop');
+      final newProc = await widget.storage.createOutputPath();
+      await ImageFilterService.applyFilter(
+        originalPath: newOrig,
+        outputPath: newProc,
+        filter: page.filter,
+        rotationDegrees: 0,
+      );
+      final updatedPages = List<ScannedPage>.from(_doc.pages);
+      updatedPages[_currentIndex] = page.copyWith(
+        originalPath: newOrig,
+        processedPath: newProc,
+        rotationDegrees: 0,
+      );
+      await _saveDoc(_doc.copyWith(pages: updatedPages));
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
   Future<void> _deleteCurrentPage() async {
     if (_doc.pages.length <= 1) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -376,9 +421,17 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
+                    GlassCircleButton(
+                      icon: _doc.isStarred ? Icons.star_rounded : Icons.star_border_rounded,
+                      size: 40,
+                      tooltip: 'Favorit',
+                      onTap: () => _saveDoc(_doc.copyWith(isStarred: !_doc.isStarred)),
+                    ),
+                    const SizedBox(width: 8),
                     GlassCircleButton(
                       icon: Icons.ios_share_rounded,
+                      size: 40,
                       isActive: true,
                       onTap: _showExportMenu,
                     ),
@@ -393,11 +446,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                   itemBuilder: (_, idx) {
                     final page = _doc.pages[idx];
                     return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       child: GlassContainer(
-                        borderRadius: 26,
-                        opacity: 0.16,
-                        padding: const EdgeInsets.all(10),
+                        borderRadius: 22,
+                        opacity: 0.14,
+                        padding: const EdgeInsets.all(6),
                         child: InteractiveViewer(
                           minScale: 0.8,
                           maxScale: 4.0,
@@ -456,16 +509,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
+                      _actionItem(Icons.crop_rounded, 'Potong', _cropCurrentPage),
                       _actionItem(Icons.rotate_right_rounded, 'Putar', _rotateCurrentPage),
                       _actionItem(Icons.text_fields_rounded, 'OCR', _runOcr),
                       _actionItem(Icons.draw_rounded, 'TTD', _openSignaturePad),
                       _actionItem(Icons.add_a_photo_rounded, 'Tambah', _addMorePages),
                       _actionItem(Icons.delete_outline_rounded, 'Hapus', _deleteCurrentPage),
-                      _actionItem(
-                        _doc.isStarred ? Icons.star_rounded : Icons.star_border_rounded,
-                        'Favorit',
-                        () => _saveDoc(_doc.copyWith(isStarred: !_doc.isStarred)),
-                      ),
                     ],
                   ),
                 ),

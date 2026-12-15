@@ -83,79 +83,78 @@ class ImageFilterService {
   }
 
   static img.Image _magicColorPro(img.Image src) {
-    // 1. Subtle illumination leveling (25% blend) so shadows lift without washing out faces/IDs
-    final smallW = (src.width / 24).round().clamp(16, 100);
-    final smallH = (src.height / 24).round().clamp(16, 100);
-    final bgSmall = img.copyResize(src, width: smallW, height: smallH);
-    final bgFull = img.copyResize(
-      bgSmall,
-      width: src.width,
-      height: src.height,
-      interpolation: img.Interpolation.linear,
-    );
-
-    final out = img.Image.from(src);
-    final hist = List<int>.filled(256, 0);
-    final totalPixels = out.width * out.height;
-
-    for (int y = 0; y < out.height; y++) {
-      for (int x = 0; x < out.width; x++) {
-        final p = out.getPixel(x, y);
-        final b = bgFull.getPixel(x, y);
-        final br = b.r < 60 ? 60 : b.r;
-        final bg = b.g < 60 ? 60 : b.g;
-        final bb = b.b < 60 ? 60 : b.b;
-
-        final nr = ((p.r / br) * 242).clamp(0, 255) * 0.25 + p.r * 0.75;
-        final ng = ((p.g / bg) * 242).clamp(0, 255) * 0.25 + p.g * 0.75;
-        final nb = ((p.b / bb) * 242).clamp(0, 255) * 0.25 + p.b * 0.75;
-
-        p
-          ..r = nr.clamp(0, 255)
-          ..g = ng.clamp(0, 255)
-          ..b = nb.clamp(0, 255);
-
-        final lum = img.getLuminanceRgb(p.r, p.g, p.b).round().clamp(0, 255);
-        hist[lum]++;
-      }
-    }
-
-    // 2. Conservative Auto-Levels (1% black point, 98.5% white point — no blown highlights!)
-    int lowCut = 0;
-    int highCut = 255;
-    int acc = 0;
-    final lowTarget = (totalPixels * 0.01).round();
-    final highTarget = (totalPixels * 0.985).round();
-    for (int i = 0; i < 256; i++) {
-      acc += hist[i];
-      if (lowCut == 0 && acc >= lowTarget) lowCut = i;
-      if (acc >= highTarget) {
-        highCut = i;
-        break;
-      }
-    }
-    final range = (highCut - lowCut).clamp(40, 255);
-
-    for (final p in out) {
-      p
-        ..r = (((p.r - lowCut) / range) * 255).clamp(0, 255)
-        ..g = (((p.g - lowCut) / range) * 255).clamp(0, 255)
-        ..b = (((p.b - lowCut) / range) * 255).clamp(0, 255);
-    }
-
-    // 3. Clean contrast & rich color without harsh haloing
+    // Gentle luminance-only shadow lift (preserves all true hues & skin tones!)
+    final out = _removeShadowsLuminance(src, strength: 0.40);
     return img.adjustColor(
       out,
-      contrast: 1.14,
-      saturation: 1.10,
-      brightness: 1.02,
+      contrast: 1.15,
+      saturation: 1.12,
+      brightness: 1.03,
     );
   }
 
   static img.Image _removeShadows(img.Image src) {
-    final smallW = (src.width / 24).round().clamp(16, 120);
-    final smallH = (src.height / 24).round().clamp(16, 120);
-    final bgSmall = img.copyResize(src, width: smallW, height: smallH);
+    // Stronger luminance-only shadow removal (preserves colors, no weird gray blotches!)
+    final out = _removeShadowsLuminance(src, strength: 0.85);
+    return img.adjustColor(out, contrast: 1.12, brightness: 1.02);
+  }
+
+  /// Removes uneven lighting/shadows using a luminance-only local-max background
+  /// map so colors (red headers, faces, stamps) stay 100% natural with zero halo.
+  static img.Image _removeShadowsLuminance(
+    img.Image src, {
+    required double strength,
+  }) {
+    final smallW = (src.width / 20).round().clamp(24, 96);
+    final smallH = (src.height / 20).round().clamp(24, 96);
+    final small = img.copyResize(src, width: smallW, height: smallH);
+
+    // 1. Compute grayscale luminance grid
+    final lumGrid = List<double>.filled(smallW * smallH, 255.0);
+    for (int y = 0; y < smallH; y++) {
+      for (int x = 0; x < smallW; x++) {
+        final p = small.getPixel(x, y);
+        lumGrid[y * smallW + x] =
+            (0.299 * p.r + 0.587 * p.g + 0.114 * p.b).toDouble();
+      }
+    }
+
+    // 2. Local-max (dilation, radius 2) to estimate paper illumination without dark text/faces
+    final dilGrid = List<double>.filled(smallW * smallH, 255.0);
+    for (int y = 0; y < smallH; y++) {
+      for (int x = 0; x < smallW; x++) {
+        double maxV = 0;
+        for (int dy = -2; dy <= 2; dy++) {
+          final ny = (y + dy).clamp(0, smallH - 1);
+          for (int dx = -2; dx <= 2; dx++) {
+            final nx = (x + dx).clamp(0, smallW - 1);
+            final v = lumGrid[ny * smallW + nx];
+            if (v > maxV) maxV = v;
+          }
+        }
+        dilGrid[y * smallW + x] = maxV;
+      }
+    }
+
+    // 3. Smooth box blur on illumination map
+    final bgSmall = img.Image(width: smallW, height: smallH);
+    for (int y = 0; y < smallH; y++) {
+      for (int x = 0; x < smallW; x++) {
+        double sum = 0;
+        int count = 0;
+        for (int dy = -2; dy <= 2; dy++) {
+          final ny = (y + dy).clamp(0, smallH - 1);
+          for (int dx = -2; dx <= 2; dx++) {
+            final nx = (x + dx).clamp(0, smallW - 1);
+            sum += dilGrid[ny * smallW + nx];
+            count++;
+          }
+        }
+        final v = (sum / count).round().clamp(80, 255);
+        bgSmall.setPixelRgb(x, y, v, v, v);
+      }
+    }
+
     final bgFull = img.copyResize(
       bgSmall,
       width: src.width,
@@ -163,18 +162,18 @@ class ImageFilterService {
       interpolation: img.Interpolation.linear,
     );
 
+    // 4. Scale R, G, B by the SAME scalar luminance gain (preserves exact colors!)
     final out = img.Image.from(src);
     for (int y = 0; y < out.height; y++) {
       for (int x = 0; x < out.width; x++) {
         final p = out.getPixel(x, y);
-        final b = bgFull.getPixel(x, y);
-        final br = b.r < 40 ? 40 : b.r;
-        final bg = b.g < 40 ? 40 : b.g;
-        final bb = b.b < 40 ? 40 : b.b;
+        final bgLum = bgFull.getPixel(x, y).r.toDouble().clamp(85.0, 255.0);
+        final rawGain = (246.0 / bgLum).clamp(1.0, 2.0);
+        final gain = 1.0 + (rawGain - 1.0) * strength;
         p
-          ..r = ((p.r / br) * 242).clamp(0, 255)
-          ..g = ((p.g / bg) * 242).clamp(0, 255)
-          ..b = ((p.b / bb) * 242).clamp(0, 255);
+          ..r = (p.r * gain).clamp(0, 255)
+          ..g = (p.g * gain).clamp(0, 255)
+          ..b = (p.b * gain).clamp(0, 255);
       }
     }
     return out;
