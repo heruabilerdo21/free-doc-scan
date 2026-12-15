@@ -258,6 +258,20 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     }
   }
 
+  Future<void> _deleteCurrentPage() async {
+    if (_doc.pages.length <= 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Minimal harus ada 1 halaman.')),
+      );
+      return;
+    }
+    final updatedPages = List<ScannedPage>.from(_doc.pages)..removeAt(_currentIndex);
+    final nextIdx =
+        _currentIndex >= updatedPages.length ? updatedPages.length - 1 : _currentIndex;
+    await _saveDoc(_doc.copyWith(pages: updatedPages));
+    if (mounted) setState(() => _currentIndex = nextIdx);
+  }
+
   void _showExportMenu() {
     showModalBottomSheet(
       context: context,
@@ -446,6 +460,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                       _actionItem(Icons.text_fields_rounded, 'OCR', _runOcr),
                       _actionItem(Icons.draw_rounded, 'TTD', _openSignaturePad),
                       _actionItem(Icons.add_a_photo_rounded, 'Tambah', _addMorePages),
+                      _actionItem(Icons.delete_outline_rounded, 'Hapus', _deleteCurrentPage),
                       _actionItem(
                         _doc.isStarred ? Icons.star_rounded : Icons.star_border_rounded,
                         'Favorit',

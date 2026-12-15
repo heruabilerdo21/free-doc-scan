@@ -83,9 +83,9 @@ class ImageFilterService {
   }
 
   static img.Image _magicColorPro(img.Image src) {
-    // 1. Gentle local illumination leveling to remove dim gray/shadow cast
-    final smallW = (src.width / 20).round().clamp(16, 120);
-    final smallH = (src.height / 20).round().clamp(16, 120);
+    // 1. Subtle illumination leveling (25% blend) so shadows lift without washing out faces/IDs
+    final smallW = (src.width / 24).round().clamp(16, 100);
+    final smallH = (src.height / 24).round().clamp(16, 100);
     final bgSmall = img.copyResize(src, width: smallW, height: smallH);
     final bgFull = img.copyResize(
       bgSmall,
@@ -102,14 +102,13 @@ class ImageFilterService {
       for (int x = 0; x < out.width; x++) {
         final p = out.getPixel(x, y);
         final b = bgFull.getPixel(x, y);
-        final br = b.r < 50 ? 50 : b.r;
-        final bg = b.g < 50 ? 50 : b.g;
-        final bb = b.b < 50 ? 50 : b.b;
+        final br = b.r < 60 ? 60 : b.r;
+        final bg = b.g < 60 ? 60 : b.g;
+        final bb = b.b < 60 ? 60 : b.b;
 
-        // Blend 55% shadow-normalized + 45% original to keep photos natural
-        final nr = ((p.r / br) * 245).clamp(0, 255) * 0.55 + p.r * 0.45;
-        final ng = ((p.g / bg) * 245).clamp(0, 255) * 0.55 + p.g * 0.45;
-        final nb = ((p.b / bb) * 245).clamp(0, 255) * 0.55 + p.b * 0.45;
+        final nr = ((p.r / br) * 242).clamp(0, 255) * 0.25 + p.r * 0.75;
+        final ng = ((p.g / bg) * 242).clamp(0, 255) * 0.25 + p.g * 0.75;
+        final nb = ((p.b / bb) * 242).clamp(0, 255) * 0.25 + p.b * 0.75;
 
         p
           ..r = nr.clamp(0, 255)
@@ -121,12 +120,12 @@ class ImageFilterService {
       }
     }
 
-    // 2. Percentile Auto-Levels (push paper highlights to crisp white, ink to deep black)
+    // 2. Conservative Auto-Levels (1% black point, 98.5% white point — no blown highlights!)
     int lowCut = 0;
     int highCut = 255;
     int acc = 0;
-    final lowTarget = (totalPixels * 0.025).round();
-    final highTarget = (totalPixels * 0.92).round();
+    final lowTarget = (totalPixels * 0.01).round();
+    final highTarget = (totalPixels * 0.985).round();
     for (int i = 0; i < 256; i++) {
       acc += hist[i];
       if (lowCut == 0 && acc >= lowTarget) lowCut = i;
@@ -135,7 +134,7 @@ class ImageFilterService {
         break;
       }
     }
-    final range = (highCut - lowCut).clamp(30, 255);
+    final range = (highCut - lowCut).clamp(40, 255);
 
     for (final p in out) {
       p
@@ -144,14 +143,13 @@ class ImageFilterService {
         ..b = (((p.b - lowCut) / range) * 255).clamp(0, 255);
     }
 
-    // 3. Crisp text sharpening & slight color pop
-    var polished = img.adjustColor(out, contrast: 1.12, saturation: 1.14, gamma: 0.92);
-    polished = img.convolution(
-      polished,
-      filter: [0, -1, 0, -1, 5, -1, 0, -1, 0],
-      div: 1,
+    // 3. Clean contrast & rich color without harsh haloing
+    return img.adjustColor(
+      out,
+      contrast: 1.14,
+      saturation: 1.10,
+      brightness: 1.02,
     );
-    return polished;
   }
 
   static img.Image _removeShadows(img.Image src) {
