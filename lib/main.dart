@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/app_lock_gate.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -17,7 +17,7 @@ class FreeDocScanApp extends StatelessWidget {
       title: 'FreeDoc Scan',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.buildTheme(),
-      home: const HomeScreen(),
+      home: const AppLockGate(),
     );
   }
 }

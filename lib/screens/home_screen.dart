@@ -7,9 +7,12 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/scanned_document.dart';
+import '../services/app_lock_service.dart';
 import '../services/document_storage_service.dart';
 import '../services/image_filter_service.dart';
+import '../services/ocr_service.dart';
 import '../services/pdf_export_service.dart';
+import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_widgets.dart';
 import 'document_detail_screen.dart';
@@ -34,11 +37,130 @@ class _HomeScreenState extends State<HomeScreen> {
   String _searchQuery = '';
   bool _isLoading = true;
   bool _isProcessingScan = false;
+  bool _lockEnabled = false;
 
   @override
   void initState() {
     super.initState();
     _loadDocs();
+    _loadLockState();
+    _checkUpdatesSilently();
+  }
+
+  Future<void> _loadLockState() async {
+    final enabled = await AppLockService.isLockEnabled();
+    if (mounted) setState(() => _lockEnabled = enabled);
+  }
+
+  Future<void> _toggleAppLock() async {
+    final canAuth = await AppLockService.canAuthenticate();
+    if (!canAuth) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Perangkat tidak mendukung kunci biometrik / PIN.')),
+        );
+      }
+      return;
+    }
+    final ok = await AppLockService.authenticate(
+      reason: _lockEnabled ? 'Matikan kunci aplikasi' : 'Aktifkan kunci aplikasi',
+    );
+    if (!ok) return;
+    await AppLockService.setLockEnabled(!_lockEnabled);
+    if (mounted) {
+      setState(() => _lockEnabled = !_lockEnabled);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _lockEnabled
+                ? 'Kunci Biometrik AKTIF (dokumen terlindungi)'
+                : 'Kunci Biometrik dimatikan',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _checkUpdatesSilently({bool manual = false}) async {
+    final update = await UpdateService.checkForUpdate();
+    if (!mounted) return;
+    if (update == null) {
+      if (manual) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Aplikasi sudah versi terbaru!')),
+        );
+      }
+      return;
+    }
+    _showUpdateDialog(update);
+  }
+
+  void _showUpdateDialog(AppUpdateInfo update) {
+    double progress = 0;
+    bool downloading = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          backgroundColor: AppTheme.plumDark,
+          title: Text('Update v${update.latestVersion} Tersedia!'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Versi saat ini: v${update.currentVersion}\n\n${update.releaseNotes}',
+                style: const TextStyle(fontSize: 13),
+              ),
+              if (downloading) ...[
+                const SizedBox(height: 16),
+                LinearProgressIndicator(
+                  value: progress > 0 ? progress : null,
+                  color: AppTheme.coralPrimary,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Mengunduh APK... ${(progress * 100).round()}%',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            if (!downloading)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Nanti'),
+              ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppTheme.coralPrimary),
+              onPressed: downloading
+                  ? null
+                  : () async {
+                      setDlgState(() => downloading = true);
+                      try {
+                        await UpdateService.downloadAndInstall(
+                          update.apkDownloadUrl,
+                          onProgress: (p) => setDlgState(() => progress = p),
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Gagal mengunduh update: $e')),
+                          );
+                        }
+                      }
+                    },
+              child: const Text('Update Sekarang'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _loadDocs() async {
@@ -109,6 +231,34 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       final now = DateTime.now();
+      String autoTitle =
+          customTitle ?? 'Scan ${DateFormat('dd MMM yyyy HH:mm').format(now)}';
+
+      // Smart OCR Auto-Naming on first page
+      if (customTitle == null && pages.isNotEmpty) {
+        try {
+          final extracted = await OcrService.extractText(pages.first.processedPath);
+          if (extracted.isNotEmpty) {
+            pages[0] = pages[0].copyWith(ocrText: extracted);
+            final lines = extracted
+                .split('\n')
+                .map((l) => l.trim())
+                .where((l) => l.length >= 4)
+                .toList();
+            if (lines.isNotEmpty) {
+              final cleaned = lines.first
+                  .replaceAll(RegExp(r'[^\w\s\-]'), '')
+                  .trim();
+              if (cleaned.length >= 3) {
+                autoTitle = cleaned.length > 34
+                    ? cleaned.substring(0, 34).trim()
+                    : cleaned;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
       final targetFolder = folder ??
           ((_activeFolder == 'Semua' || _activeFolder == 'Favorit')
               ? 'Kantor'
@@ -116,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final doc = ScannedDocument(
         id: _uuid.v4(),
-        title: customTitle ?? 'Scan ${DateFormat('dd MMM yyyy HH:mm').format(now)}',
+        title: autoTitle,
         folder: targetFolder,
         createdAt: now,
         updatedAt: now,
@@ -161,22 +311,62 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final picked = await _picker.pickImage(source: ImageSource.gallery);
-                    if (picked != null) setModalState(() => frontPath = picked.path);
-                  },
-                  icon: Icon(frontPath == null ? Icons.add_a_photo : Icons.check_circle),
-                  label: Text(frontPath == null ? 'Pilih Sisi Depan KTP' : 'Sisi Depan Siap ✓'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final pics = await CunningDocumentScanner.getPictures(
+                            noOfPages: 1,
+                            isGalleryImportAllowed: true,
+                          );
+                          if (pics != null && pics.isNotEmpty) {
+                            setModalState(() => frontPath = pics.first);
+                          }
+                        },
+                        icon: Icon(frontPath == null ? Icons.document_scanner : Icons.check_circle),
+                        label: Text(frontPath == null ? 'Scan Depan' : 'Depan ✓'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.outlined(
+                      tooltip: 'Dari Galeri',
+                      onPressed: () async {
+                        final picked = await _picker.pickImage(source: ImageSource.gallery);
+                        if (picked != null) setModalState(() => frontPath = picked.path);
+                      },
+                      icon: const Icon(Icons.photo_library_outlined),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final picked = await _picker.pickImage(source: ImageSource.gallery);
-                    if (picked != null) setModalState(() => backPath = picked.path);
-                  },
-                  icon: Icon(backPath == null ? Icons.add_a_photo : Icons.check_circle),
-                  label: Text(backPath == null ? 'Pilih Sisi Belakang KTP' : 'Sisi Belakang Siap ✓'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final pics = await CunningDocumentScanner.getPictures(
+                            noOfPages: 1,
+                            isGalleryImportAllowed: true,
+                          );
+                          if (pics != null && pics.isNotEmpty) {
+                            setModalState(() => backPath = pics.first);
+                          }
+                        },
+                        icon: Icon(backPath == null ? Icons.document_scanner : Icons.check_circle),
+                        label: Text(backPath == null ? 'Scan Belakang' : 'Belakang ✓'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.outlined(
+                      tooltip: 'Dari Galeri',
+                      onPressed: () async {
+                        final picked = await _picker.pickImage(source: ImageSource.gallery);
+                        if (picked != null) setModalState(() => backPath = picked.path);
+                      },
+                      icon: const Icon(Icons.photo_library_outlined),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
@@ -458,7 +648,23 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const Spacer(),
         GlassCircleButton(
+          icon: _lockEnabled ? Icons.lock_rounded : Icons.lock_open_rounded,
+          size: 40,
+          isActive: _lockEnabled,
+          tooltip: 'Kunci Biometrik',
+          onTap: _toggleAppLock,
+        ),
+        const SizedBox(width: 8),
+        GlassCircleButton(
+          icon: Icons.system_update_rounded,
+          size: 40,
+          tooltip: 'Cek Update',
+          onTap: () => _checkUpdatesSilently(manual: true),
+        ),
+        const SizedBox(width: 8),
+        GlassCircleButton(
           icon: Icons.photo_library_outlined,
+          size: 40,
           showBadge: true,
           tooltip: 'Impor Galeri',
           onTap: _importFromGallery,

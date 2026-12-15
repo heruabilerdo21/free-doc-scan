@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -36,20 +39,45 @@ jobs:
             sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 21/' android/app/build.gradle
             sed -i 's/signingConfig signingConfigs.debug/signingConfig signingConfigs.debug\n            minifyEnabled false\n            shrinkResources false/' android/app/build.gradle
           fi
+          MAIN_KT=$(find android/app/src/main/kotlin -name "MainActivity.kt" | head -n 1)
+          if [ -n "$MAIN_KT" ]; then
+            sed -i 's/io.flutter.embedding.android.FlutterActivity/io.flutter.embedding.android.FlutterFragmentActivity/g' "$MAIN_KT"
+            sed -i 's/FlutterActivity()/FlutterFragmentActivity()/g' "$MAIN_KT"
+          fi
 
-      - name: Install dependencies & analyze
+      - name: Install dependencies, generate icon & analyze
         run: |
           flutter pub get
+          dart run flutter_launcher_icons
           flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build Android APK
         run: flutter build apk --release
 
-      - name: Upload Android APK
+      - name: Read app version
+        id: ver
+        run: |
+          APP_VER=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          echo "version=$APP_VER" >> $GITHUB_OUTPUT
+          cp build/app/outputs/flutter-apk/app-release.apk FreeDocScan-v${APP_VER}.apk
+
+      - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: FreeDocScan-Android-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: FreeDocScan-v${{ steps.ver.outputs.version }}.apk
+
+      - name: Publish GitHub Release for In-App Auto-Updater
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: FreeDoc Scan v${{ steps.ver.outputs.version }}
+          body: |
+            Rilis otomatis FreeDoc Scan v${{ steps.ver.outputs.version }}.
+            - Full-Bleed PDF tanpa margin putih & tanpa watermark
+            - Magic Color Pro (Auto-Levels + Shadow Clean)
+            - In-App Auto-Updater + Biometric Lock + OCR Auto-Naming + Mode KTP Kamera
+          files: FreeDocScan-v${{ steps.ver.outputs.version }}.apk
 
   build-ios:
     runs-on: macos-latest
@@ -70,8 +98,10 @@ jobs:
             sed -i '' "s/# platform :ios, '.*'/platform :ios, '15.5'/" ios/Podfile
           fi
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Install dependencies & generate icon
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
 
       - name: Build iOS (unsigned)
         run: flutter build ios --release --no-codesign
@@ -86,4 +116,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: FreeDocScan-iOS-Unsigned
-          path: FreeDocScan-iOS-Unsigned.ipa
+          path: FreeDocScan-iOS-unsigned.ipa

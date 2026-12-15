@@ -47,6 +47,8 @@
 	<string>FreeDoc Scan membutuhkan akses galeri untuk mengimpor gambar dokumen.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>FreeDoc Scan membutuhkan izin menyimpan hasil scan ke galeri.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>FreeDoc Scan menggunakan Face ID untuk mengunci dan melindungi dokumen Anda.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
